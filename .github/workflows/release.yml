@@ -1,9 +1,9 @@
 name: Release
 
-# Push a tag like v1.0.0 to build the mod and publish a GitHub release.
+# Publish a release on github.com (tag like v1.0.0) and this attaches the built jar and checksums.
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -44,18 +44,28 @@ jobs:
           md5sum "$jar" > "$jar.md5"
           sha256sum "$jar" > "$jar.sha256"
           echo "jar=$jar" >> "$GITHUB_OUTPUT"
+          echo "mc=$(grep '^minecraft_version=' ../../gradle.properties | cut -d= -f2)" >> "$GITHUB_OUTPUT"
           echo "md5=$(cut -d' ' -f1 "$jar.md5")" >> "$GITHUB_OUTPUT"
           echo "sha256=$(cut -d' ' -f1 "$jar.sha256")" >> "$GITHUB_OUTPUT"
 
-      - name: Publish release
+      - name: Attach jar and checksums
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           JAR: ${{ steps.sums.outputs.jar }}
+          MC: ${{ steps.sums.outputs.mc }}
           MD5: ${{ steps.sums.outputs.md5 }}
           SHA256: ${{ steps.sums.outputs.sha256 }}
         run: |
-          cat > notes.md <<NOTES
-          Fish4U for Minecraft 26.3 (Fabric). Requires Fabric API and Cloth Config.
+          gh release upload "$GITHUB_REF_NAME" --clobber \
+            "build/libs/$JAR" "build/libs/$JAR.md5" "build/libs/$JAR.sha256"
+
+          # Keep your notes, replacing the generated section from an earlier run.
+          gh release view "$GITHUB_REF_NAME" --json body -q .body | sed '/<!-- checksums -->/,$d' > notes.md
+          cat >> notes.md <<NOTES
+
+          <!-- checksums -->
+          **Minecraft:** $MC (Fabric). Requires Fabric API and Cloth Config.
 
           **File:** \`$JAR\`
 
@@ -64,6 +74,4 @@ jobs:
           | MD5 | \`$MD5\` |
           | SHA-256 | \`$SHA256\` |
           NOTES
-          gh release create "$GITHUB_REF_NAME" \
-            "build/libs/$JAR" "build/libs/$JAR.md5" "build/libs/$JAR.sha256" \
-            --title "Fish4U $GITHUB_REF_NAME" --notes-file notes.md
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --title "Fish4U $GITHUB_REF_NAME for Minecraft $MC"

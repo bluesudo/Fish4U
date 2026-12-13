@@ -1,0 +1,24 @@
+{
+	"key.category.fish4u.main": "Fish4U",
+	"key.fish4u.toggle": "Toggle Fish4U",
+	"key.fish4u.settings": "Open Fish4U settings",
+
+	"message.fish4u.enabled": "Fish4U: ON",
+	"message.fish4u.disabled": "Fish4U: OFF",
+	"message.fish4u.rod_low": "Fish4U: rod is almost broken, stopped recasting",
+	"message.fish4u.recast_failed": "Fish4U: couldn't recast, cast again to resume",
+
+	"config.fish4u.title": "Fish4U Settings",
+	"config.fish4u.category.general": "General",
+	"config.fish4u.enabled": "Fish4U enabled",
+	"config.fish4u.reel_delay": "Reel-in reaction delay (ms)",
+	"config.fish4u.reel_delay.tooltip": "Wait this long after a bite before reeling in. Keep it under ~1000ms or the fish escapes.",
+	"config.fish4u.random_delay": "Random recast delay",
+	"config.fish4u.random_delay.tooltip": "Off: always wait the fixed delay. On: pick a random delay between min and max each cast.",
+	"config.fish4u.recast_delay": "Recast delay (ms)",
+	"config.fish4u.recast_delay_min": "Random delay min (ms)",
+	"config.fish4u.recast_delay_max": "Random delay max (ms)",
+	"config.fish4u.recast_delay_max.error": "Max must be at least the min",
+	"config.fish4u.stop_durability": "Stop when rod durability is at or below",
+	"config.fish4u.stop_durability.tooltip": "Protects your rod from breaking. 0 = fish until it breaks."
+}

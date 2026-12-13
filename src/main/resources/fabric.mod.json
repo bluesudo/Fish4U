@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "fish4u",
+	"version": "${version}",
+	"name": "Fish4U",
+	"description": "Automatically reels in when a fish bites, then recasts. J toggles it, K opens the settings.",
+	"authors": [
+		"bluesudo"
+	],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.fish4u.Fish4UClient"
+		],
+		"modmenu": [
+			"dev.fish4u.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		"fish4u.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.0",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*",
+		"cloth-config": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

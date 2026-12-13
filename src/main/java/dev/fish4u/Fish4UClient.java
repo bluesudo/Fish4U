@@ -30,22 +30,27 @@ public class Fish4UClient implements ClientModInitializer {
 	private static final long CONFIRM_TIMEOUT_MS = 3000;
 	private static final int MAX_RETRIES = 2;
 
-	private enum State { WATCHING, REEL_PENDING, RECAST_PENDING, CAST_CONFIRM }
+	private enum State {
+		WATCHING,
+		REEL_PENDING,
+		RECAST_PENDING,
+		CAST_CONFIRM
+	}
 
-	private final KeyMapping.Category keyCategory =
+	private final KeyMapping.Category m_keyCategory =
 			KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
-	private final KeyMapping toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key." + MOD_ID + ".toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, keyCategory));
-	private final KeyMapping settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key." + MOD_ID + ".settings", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, keyCategory));
+	private final KeyMapping m_toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key." + MOD_ID + ".toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, m_keyCategory));
+	private final KeyMapping m_settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key." + MOD_ID + ".settings", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, m_keyCategory));
 
-	private State state = State.WATCHING;
-	private long actionAt;
-	private InteractionHand rodHand = InteractionHand.MAIN_HAND;
+	private State m_state = State.WATCHING;
+	private long m_actionAt;
+	private InteractionHand m_rodHand = InteractionHand.MAIN_HAND;
 	// The bobber we reeled in; it lingers client-side until the server removes it.
-	private @Nullable FishingHook reeledHook;
-	private long clickAt;
-	private int retries;
+	private @Nullable FishingHook m_reeledHook;
+	private long m_clickAt;
+	private int m_retries;
 
 	@Override
 	public void onInitializeClient() {
@@ -54,118 +59,151 @@ public class Fish4UClient implements ClientModInitializer {
 	}
 
 	private void tick(Minecraft mc) {
-		while (toggleKey.consumeClick()) {
-			Fish4UConfig cfg = Fish4UConfig.get();
-			cfg.enabled = !cfg.enabled;
+		while (m_toggleKey.consumeClick()) {
+			Fish4UConfig config = Fish4UConfig.get();
+			config.m_enabled = !config.m_enabled;
 			Fish4UConfig.save();
 			reset();
-			notify(mc, cfg.enabled ? "message.fish4u.enabled" : "message.fish4u.disabled",
-					cfg.enabled ? ChatFormatting.GREEN : ChatFormatting.RED);
+			notify(mc, config.m_enabled ? "message.fish4u.enabled" : "message.fish4u.disabled",
+					config.m_enabled ? ChatFormatting.GREEN : ChatFormatting.RED);
 		}
-		while (settingsKey.consumeClick()) {
+
+		while (m_settingsKey.consumeClick()) {
 			mc.gui.setScreen(ConfigScreen.create(mc.gui.screen()));
 		}
 
 		LocalPlayer player = mc.player;
 		MultiPlayerGameMode gameMode = mc.gameMode;
-		if (player == null || gameMode == null || !Fish4UConfig.get().enabled) {
+		if (player == null || gameMode == null || !Fish4UConfig.get().m_enabled) {
 			reset();
 			return;
 		}
 
-		long now = System.currentTimeMillis();
+		long currTime = System.currentTimeMillis();
 		FishingHook hook = player.fishing;
-		if (hook != null && hook.isRemoved()) hook = null;
+		if (hook != null && hook.isRemoved()) {
+			hook = null;
+		}
 
-		switch (state) {
+		switch (m_state) {
 			case WATCHING -> {
 				if (hook != null && ((FishingHookAccessor) hook).fish4u$isBiting()) {
-					state = State.REEL_PENDING;
-					actionAt = now + Fish4UConfig.get().reelDelayMs;
+					m_state = State.REEL_PENDING;
+					m_actionAt = currTime + Fish4UConfig.get().m_reelDelayMs;
 				}
 			}
 			case REEL_PENDING -> {
 				if (hook == null) { // reeled in by hand or line broke
 					reset();
-				} else if (now >= actionAt) {
+				} else if (currTime >= m_actionAt) {
 					InteractionHand hand = findRodHand(player);
-					if (hand == null) { reset(); return; }
-					rodHand = hand;
+					if (hand == null) {
+						reset();
+						return;
+					}
+
+					m_rodHand = hand;
 					gameMode.useItem(player, hand);
-					reeledHook = hook;
-					clickAt = now;
-					retries = 0;
-					state = State.RECAST_PENDING;
-					actionAt = now + Fish4UConfig.get().nextRecastDelayMs();
+					m_reeledHook = hook;
+					m_clickAt = currTime;
+					m_retries = 0;
+					m_state = State.RECAST_PENDING;
+					m_actionAt = currTime + Fish4UConfig.get().nextRecastDelayMs();
 				}
 			}
 			case RECAST_PENDING -> {
-				if (hook != null && hook == reeledHook) {
+				if (hook != null && hook == m_reeledHook) {
 					// Still out long after reeling: the click was lost, so retry (rod only).
-					if (now - clickAt > CONFIRM_TIMEOUT_MS) {
-						if (retries >= MAX_RETRIES || !holdingRod(player)) { reset(); return; }
-						gameMode.useItem(player, rodHand);
-						clickAt = now;
-						retries++;
+					if (currTime - m_clickAt > CONFIRM_TIMEOUT_MS) {
+						if (m_retries >= MAX_RETRIES || !holdingRod(player)) {
+							reset();
+							return;
+						}
+
+						gameMode.useItem(player, m_rodHand);
+						m_clickAt = currTime;
+						m_retries++;
 					}
 				} else if (hook != null) { // new bobber: manual recast, or a retry counted as a cast
 					reset();
-				} else if (now >= actionAt && mc.gui.screen() == null) {
-					if (!canRecast(mc, player)) { reset(); return; }
-					gameMode.useItem(player, rodHand);
-					clickAt = now;
-					retries = 0;
-					state = State.CAST_CONFIRM;
+				} else if (currTime >= m_actionAt && mc.gui.screen() == null) {
+					if (!canRecast(mc, player)) {
+						reset();
+						return;
+					}
+
+					gameMode.useItem(player, m_rodHand);
+					m_clickAt = currTime;
+					m_retries = 0;
+					m_state = State.CAST_CONFIRM;
 				}
 			}
 			case CAST_CONFIRM -> {
-				if (hook != null && hook != reeledHook) {
+				if (hook != null && hook != m_reeledHook) {
 					reset();
-				} else if (now - clickAt > CONFIRM_TIMEOUT_MS && mc.gui.screen() == null) {
+				} else if (currTime - m_clickAt > CONFIRM_TIMEOUT_MS && mc.gui.screen() == null) {
 					// No bobber appeared, so the cast was lost.
-					if (retries >= MAX_RETRIES) {
+					if (m_retries >= MAX_RETRIES) {
 						notify(mc, "message.fish4u.recast_failed", ChatFormatting.YELLOW);
 						reset();
 						return;
 					}
-					if (!canRecast(mc, player)) { reset(); return; }
-					gameMode.useItem(player, rodHand);
-					clickAt = now;
-					retries++;
+
+					if (!canRecast(mc, player)) {
+						reset();
+						return;
+					}
+
+					gameMode.useItem(player, m_rodHand);
+					m_clickAt = currTime;
+					m_retries++;
 				}
 			}
 		}
 	}
 
 	private void reset() {
-		state = State.WATCHING;
-		reeledHook = null;
-		retries = 0;
+		m_state = State.WATCHING;
+		m_reeledHook = null;
+		m_retries = 0;
 	}
 
 	private boolean holdingRod(LocalPlayer player) {
-		return player.getItemInHand(rodHand).is(Items.FISHING_ROD);
+		return player.getItemInHand(m_rodHand).is(Items.FISHING_ROD);
 	}
 
 	private boolean canRecast(Minecraft mc, LocalPlayer player) {
-		if (!holdingRod(player)) return false;
-		ItemStack rod = player.getItemInHand(rodHand);
-		int stopAt = Fish4UConfig.get().stopAtDurability;
+		if (!holdingRod(player)) {
+			return false;
+		}
+
+		ItemStack rod = player.getItemInHand(m_rodHand);
+
+		int stopAt = Fish4UConfig.get().m_stopAtDurability;
 		if (stopAt > 0 && rod.isDamageableItem() && rod.getMaxDamage() - rod.getDamageValue() <= stopAt) {
 			notify(mc, "message.fish4u.rod_low", ChatFormatting.YELLOW);
 			return false;
 		}
+
 		return true;
 	}
 
 	private static @Nullable InteractionHand findRodHand(LocalPlayer player) {
-		if (player.getMainHandItem().is(Items.FISHING_ROD)) return InteractionHand.MAIN_HAND;
-		if (player.getOffhandItem().is(Items.FISHING_ROD)) return InteractionHand.OFF_HAND;
+		if (player.getMainHandItem().is(Items.FISHING_ROD)) {
+			return InteractionHand.MAIN_HAND;
+		}
+
+		if (player.getOffhandItem().is(Items.FISHING_ROD)) {
+			return InteractionHand.OFF_HAND;
+		}
+
 		return null;
 	}
 
 	private static void notify(Minecraft mc, String key, ChatFormatting color) {
 		LocalPlayer player = mc.player;
-		if (player != null) player.sendOverlayMessage(Component.translatable(key).withStyle(color));
+		if (player != null) {
+			player.sendOverlayMessage(Component.translatable(key).withStyle(color));
+		}
 	}
 }

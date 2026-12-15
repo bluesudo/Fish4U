@@ -31,13 +31,6 @@ Needs JDK 25.
 
 The jar is written to `build/libs/`.
 
-## Release
-
-1. Bump `version` in `gradle.properties`, commit and push.
-2. On GitHub, go to **Releases -> Draft a new release**, create a tag like `v1.0.1` (it must match `version`), write your notes and publish.
-
-GitHub Actions then builds the jar, attaches it with MD5 and SHA-256 checksum files, renames the release to include the Minecraft version, and adds the checksums to the notes.
-
 ## License
 
 MIT
